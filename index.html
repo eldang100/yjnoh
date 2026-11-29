@@ -1574,7 +1574,7 @@ function escapeHtml(s){
 
   function buildHourSelect(select){
     select.innerHTML = '<option value="">--</option>';
-    for(let h=8; h<=21; h++) select.insertAdjacentHTML('beforeend', `<option value="${pad(h)}">${h}</option>`);
+    for(let h=7; h<=21; h++) select.insertAdjacentHTML('beforeend', `<option value="${pad(h)}">${h}</option>`);
   }
   function buildMinuteWheel(wheel){
     wheel.innerHTML = '';
@@ -1668,7 +1668,7 @@ function escapeHtml(s){
   function validTenMinuteTime(v){
     if(!v) return true;
     const mins = timeValueToMinutes(v);
-    return mins!==null && mins>=8*60 && mins<=21*60 && mins%10===0;
+    return mins!==null && mins>=7*60 && mins<=21*60 && mins%10===0;
   }
 
   let selectedType = null;
