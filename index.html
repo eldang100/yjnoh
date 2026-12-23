@@ -587,6 +587,10 @@
 
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="방문간호">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#10a88f">
 </head>
 <body>
@@ -1244,8 +1248,8 @@ function escapeHtml(s){
     const people = new Map();
     let unnamed = 0;
     const allCalendarEntries = getCalendarMonthEntries();
-    const hidden = new Set(getManagerHiddenEntries());
-    const calendarEntries = includeHidden ? allCalendarEntries : allCalendarEntries.filter(ent=>!hidden.has(managerEntryKey(ent)));
+    // 관리 목록과 달력은 같은 일정 데이터를 사용합니다. 숨김 처리로 달력과 집계가 달라지지 않게 합니다.
+    const calendarEntries = allCalendarEntries;
     calendarEntries.forEach(ent=>{
       const displayName = String(ent.memo || '').trim().replace(/\s+/g,' ');
       // 이름(메모)이 없어도 일정은 월별 집계/종류별 팝업의 일정 수에서 제외하지 않습니다.
@@ -1265,13 +1269,23 @@ function escapeHtml(s){
 
   let managerTypeFilter = null;
 
-  // 관리 팝업에서만 숨깁니다. 실제 달력 일정과 반복 규칙은 변경하지 않습니다.
+  // 관리 목록에서 삭제하면 달력과 월별 집계에서도 실제로 삭제합니다.
   function deleteManagerEntry(ent){
-    showConfirm('관리 목록에서만 이 내역을 삭제할까요? 달력 일정은 그대로 유지됩니다.', ()=>{
-      const hidden = getManagerHiddenEntries();
-      const key = managerEntryKey(ent);
-      if(!hidden.includes(key)) hidden.push(key);
-      localStorage.setItem(MANAGER_HIDDEN_KEY, JSON.stringify(hidden));
+    showConfirm('이 일정을 삭제할까요? 달력과 집계에서도 함께 삭제됩니다.', ()=>{
+      if(ent.recurring){
+        const rule = recurring.find(r=>r.id===ent.ruleId);
+        if(rule){
+          rule.skip = Array.isArray(rule.skip) ? rule.skip : [];
+          if(!rule.skip.includes(ent.key)) rule.skip.push(ent.key);
+          saveJSON(RECUR_KEY, recurring);
+        }
+      } else {
+        const key = ent.key;
+        singles[key] = (singles[key]||[]).filter(e2=>e2.id!==ent.id);
+        if(singles[key].length===0) delete singles[key];
+        saveJSON(SINGLE_KEY, singles);
+      }
+      render();
       renderManagerSummary(managerTypeFilter);
     });
   }
@@ -1411,7 +1425,7 @@ function escapeHtml(s){
       group.appendChild(details); list.appendChild(group);
     }
     const unnamedCount = unnamedEntries.length;
-    if(unassigned) unassigned.textContent = (typeFilter==='visit'?'방문 일정만 표시합니다.':(typeFilter==='facility'?'요양 일정만 표시합니다.':(typeFilter==='other'?'기타 일정만 표시합니다.':'방문·요양 일정과 월 전체 일정을 표시합니다.')))+' 팝업 표시 '+data.calendarEntries.length+'개 · 이름(메모) 미입력 일정 '+unnamedCount+'개도 아래에 표시했습니다. 삭제한 내역은 달력에 그대로 남아 있습니다.';
+    if(unassigned) unassigned.textContent = (typeFilter==='visit'?'방문 일정만 표시합니다.':(typeFilter==='facility'?'요양 일정만 표시합니다.':(typeFilter==='other'?'기타 일정만 표시합니다.':'방문·요양 일정과 월 전체 일정을 표시합니다.')))+' 팝업 표시 '+data.calendarEntries.length+'개 · 이름(메모) 미입력 일정 '+unnamedCount+'개도 아래에 표시했습니다. 삭제한 일정은 달력에서도 함께 삭제됩니다.';
   }
 
   const managerModal = document.getElementById('managerModal');
