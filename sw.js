@@ -1,9 +1,7 @@
-const CACHE = 'bangmun-ganho-v4-auto-fix-20260926';
-const CORE_ASSETS = [
-  './',
-  './index.html',
-  './manifest.webmanifest'
-];
+// 방문간호 PWA 자동 업데이트용 서비스워커
+// 배포할 때마다 CACHE 버전을 올려 기존 앱 캐시를 교체합니다.
+const CACHE = 'bangmun-ganho-v5-auto-update-20261223';
+const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -16,43 +14,42 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(
-        keys.filter(key => key !== CACHE).map(key => caches.delete(key))
-      ))
+      .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
 
-  // HTML은 항상 최신 버전을 먼저 확인합니다.
-  if (event.request.mode === 'navigate' || url.pathname.endsWith('/index.html')) {
+  const path = url.pathname;
+  const isAppShell = request.mode === 'navigate' || path.endsWith('/index.html');
+  const isManifestOrIcon = path.endsWith('/manifest.webmanifest') || /\.(png|webp|jpg|jpeg|svg|ico)$/i.test(path);
+
+  // 앱 화면, manifest, 아이콘은 네트워크의 최신 파일을 우선 사용합니다.
+  if (isAppShell || isManifestOrIcon) {
     event.respondWith(
-      fetch(event.request, { cache: 'no-store' })
-        .then(response => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE).then(cache => cache.put('./index.html', copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match('./index.html').then(r => r || caches.match('./')))
+      fetch(request, { cache: 'no-store' }).then(response => {
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then(cache => cache.put(request, copy));
+        }
+        return response;
+      }).catch(() => caches.match(request).then(cached => cached || caches.match('./index.html') || caches.match('./')))
     );
     return;
   }
 
   event.respondWith(
-    caches.match(event.request).then(cached => {
-      if (cached) return cached;
-      return fetch(event.request).then(response => {
-        if (response && response.ok && url.origin === self.location.origin) {
-          const copy = response.clone();
-          caches.open(CACHE).then(cache => cache.put(event.request, copy));
-        }
-        return response;
-      });
-    })
+    caches.match(request).then(cached => cached || fetch(request).then(response => {
+      if (response && response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE).then(cache => cache.put(request, copy));
+      }
+      return response;
+    }))
   );
 });
