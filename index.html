@@ -815,13 +815,15 @@
     const entry = document.getElementById('entryBackdrop');
     const jump = document.getElementById('jumpBackdrop');
     const manager = document.getElementById('managerModal');
-    if(manager && manager.classList.contains('open')){ manager.classList.remove('open'); return true; }
+    // 확인창이 관리 팝업 위에 열린 경우 확인창부터 닫아야 합니다.
+    // 확인창의 history 항목을 소비하면서 뒤에 있던 관리 팝업까지 닫히는 문제를 방지합니다.
     if(confirm && confirm.classList.contains('open')){
       if(typeof confirm._closeForBack === 'function') confirm._closeForBack();
       else confirm.classList.remove('open');
       confirmBtns && (confirmBtns.style.display='flex');
       return true;
     }
+    if(manager && manager.classList.contains('open')){ manager.classList.remove('open'); return true; }
     if(entry && entry.classList.contains('open')){ entry.classList.remove('open'); return true; }
     if(jump && jump.classList.contains('open')){ jump.classList.remove('open'); return true; }
     return false;
@@ -1269,8 +1271,13 @@ function escapeHtml(s){
 
   let managerTypeFilter = null;
 
-  // 관리 목록에서 삭제하면 달력과 월별 집계에서도 실제로 삭제합니다.
+  // 현재 열려 있는 카테고리/팝업을 유지한 채 원본 일정만 삭제합니다.
   function deleteManagerEntry(ent){
+    const activeFilter = managerTypeFilter;
+    const managerWasOpen = !!(document.getElementById('managerModal') && document.getElementById('managerModal').classList.contains('open'));
+    const listEl = document.getElementById('managerModalList');
+    const savedScrollTop = listEl ? listEl.scrollTop : 0;
+    const expandedNames = listEl ? Array.from(listEl.querySelectorAll('.manager-person-group.expanded .manager-name')).map(el=>el.textContent) : [];
     showConfirm('이 일정을 삭제할까요? 달력과 집계에서도 함께 삭제됩니다.', ()=>{
       if(ent.recurring){
         const rule = recurring.find(r=>r.id===ent.ruleId);
@@ -1285,8 +1292,20 @@ function escapeHtml(s){
         if(singles[key].length===0) delete singles[key];
         saveJSON(SINGLE_KEY, singles);
       }
+      // 달력 데이터와 숫자만 갱신하며 다른 카테고리/화면으로 이동하지 않습니다.
       render();
-      renderManagerSummary(managerTypeFilter);
+      if(managerWasOpen){
+        document.getElementById('managerModal').classList.add('open');
+        renderManagerSummary(activeFilter);
+        const refreshedList = document.getElementById('managerModalList');
+        if(refreshedList){
+          refreshedList.querySelectorAll('.manager-person-group').forEach(group=>{
+            const nameEl = group.querySelector('.manager-name');
+            if(nameEl && expandedNames.includes(nameEl.textContent)) group.classList.add('expanded');
+          });
+          refreshedList.scrollTop = savedScrollTop;
+        }
+      }
     });
   }
 
