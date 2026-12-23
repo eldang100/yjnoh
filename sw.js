@@ -1,6 +1,6 @@
 // 방문간호 PWA 자동 업데이트용 서비스워커
 // 배포할 때마다 CACHE 버전을 올려 기존 앱 캐시를 교체합니다.
-const CACHE = 'bangmun-ganho-v5-auto-update-20261223';
+const CACHE = 'bangmun-ganho-v6-icon2-20261223';
 const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest'];
 
 self.addEventListener('install', event => {
