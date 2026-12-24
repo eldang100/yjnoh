@@ -586,9 +586,9 @@
   }
 
 </style>
-<link rel="manifest" href="./manifest.webmanifest?v=20261223-icon2">
-<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261223-icon2">
-<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=20261223-icon2">
+<link rel="manifest" href="./manifest.webmanifest?v=20261224-teal-v3">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192-20261224.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon-20261224.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="방문간호">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -2075,8 +2075,18 @@ function escapeHtml(s){
   });
   async function checkForAppUpdate() {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('./sw.js?v=20261224-v8', { updateViaCache: 'none' });
       await reg.update();
+      if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      reg.addEventListener('updatefound', () => {
+        const installing = reg.installing;
+        if (!installing) return;
+        installing.addEventListener('statechange', () => {
+          if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+            installing.postMessage({ type: 'SKIP_WAITING' });
+          }
+        });
+      });
     } catch (e) {
       // Keep the current app usable when the network is unavailable.
     }
